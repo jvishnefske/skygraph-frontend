@@ -85,9 +85,9 @@ Client-side JavaScript application for numerical analysis and mathematical visua
 | ----------- | ----------------------------- | ------- |
 | FR-1.1      | test/spec/input.test.js       | Pending |
 | FR-1.2      | test/spec/validation.test.js  | Pending |
-| FR-2.1      | test/spec/parser.test.js      | Pending |
-| FR-2.2      | test/spec/parser.test.js      | Pending |
-| FR-2.3      | test/spec/evaluator.test.js   | Pending |
+| FR-2.1      | test/spec/mathParser.test.js  | Tested  |
+| FR-2.2      | test/spec/mathParser.test.js  | Tested  |
+| FR-2.3      | test/spec/mathParser.test.js  | Tested  |
 | FR-3.1      | test/spec/renderer.test.js    | Pending |
 | FR-4.1      | test/spec/compute.test.js     | Pending |
 | FR-4.2      | test/spec/integration.test.js | Pending |
