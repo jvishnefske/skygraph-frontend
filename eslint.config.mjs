@@ -33,7 +33,8 @@ export default [
     languageOptions: {
       ecmaVersion: 2022,
       sourceType: 'module',
-      globals: { ...globals.jest },
+      // Jest runs the tests in Node (testEnvironment: 'node').
+      globals: { ...globals.node, ...globals.jest },
     },
   },
   {
