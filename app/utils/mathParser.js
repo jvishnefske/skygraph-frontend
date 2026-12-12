@@ -97,13 +97,18 @@ const forbiddenWords = [
 const allForbiddenWords = reservedWords.concat(forbiddenWords);
 
 /**
- * Checks if an object contains a specific key.
+ * Checks if an object contains a specific key of its own.
+ *
+ * Inherited properties do not count: the keys looked up here are names typed
+ * by the user, and `obj['toString']` or `obj['constructor']` would otherwise
+ * find a function on Object.prototype and be mistaken for a table entry.
+ *
  * @param {object} obj - The object to check.
  * @param {string} key - The key to look for.
  * @returns {boolean} True if the key exists in the object, false otherwise.
  */
 function contains(obj, key) {
-  return typeof obj[key] !== 'undefined';
+  return Object.hasOwn(obj, key);
 }
 
 // A temporary array to collect variable names encountered during tree traversal.
@@ -169,7 +174,7 @@ function treeToJS(tree) {
     // Literals, Variables, Constants
     case 'Literal':
       return String(tree[2]);
-    case 'Variable':
+    case 'Variable': {
       const varName = tree[1];
       if (contains(specialVars, varName)) {
         return specialVars[varName];
@@ -182,7 +187,8 @@ function treeToJS(tree) {
         console.warn(`Forbidden variable name encountered: ${varName}`);
         return `/*forbidden_var:${varName}*/`;
       }
-    case 'Constant':
+    }
+    case 'Constant': {
       const constName = tree[1].toLowerCase();
       if (contains(specialVars, constName)) {
         return specialVars[constName];
@@ -192,6 +198,7 @@ function treeToJS(tree) {
         console.warn(`Unsupported constant: ${tree[1]}`);
         return `/*unsupported_constant:${tree[1]}*/`;
       }
+    }
 
     // Grouping
     case 'Parentheses':
@@ -265,12 +272,15 @@ function treeToJS(tree) {
       return `/* isProperSuperset(${treeToJS(tree[1])}, ${treeToJS(tree[2])}) */`;
     case 'Inclusion': // Element in set
       return `/* ${treeToJS(tree[2])}.has(${treeToJS(tree[1])}) */`;
-    case 'Set':
+    case 'Set': {
       const setElements = tree[1].map((item) => treeToJS(item)).join(', ');
       return `new Set([${setElements}])`;
-    case 'List': // Represent as a JS array
+    }
+    // Represent as a JS array
+    case 'List': {
       const listElements = tree[1].map((item) => treeToJS(item)).join(', ');
       return `[${listElements}]`;
+    }
     case 'SetBuilder': // { x : P(x) }
       // This is complex and requires a filter/map operation over a domain.
       return `/* setBuilder(${treeToJS(tree[1])}, ${treeToJS(tree[2])}) */`;
@@ -281,9 +291,10 @@ function treeToJS(tree) {
       return `/* range(${treeToJS(tree[2])}, ${treeToJS(tree[3])}, ${tree[1] ? 'inclusive_start' : 'exclusive_start'}, ${tree[4] ? 'inclusive_end' : 'exclusive_end'}) */`;
 
     // Vector/Matrix Operations
-    case 'Vector':
+    case 'Vector': {
       const vectorElements = tree[1].map((item) => treeToJS(item)).join(', ');
       return `[${vectorElements}]`; // Simple array for now, could be a custom Vector class
+    }
     case 'DotProduct':
       return `/* dotProduct(${treeToJS(tree[1])}, ${treeToJS(tree[2])}) */`;
     case 'CrossProduct':
@@ -302,7 +313,7 @@ function treeToJS(tree) {
       return `/* factorial(${treeToJS(tree[1])}) */`; // Requires a factorial function
     case 'Prime':
       return `/* prime(${treeToJS(tree[1])}) */`; // Placeholder for derivative notation (f')
-    case 'DotDiff':
+    case 'DotDiff': {
       // This represents derivatives with respect to time (e.g., x_dot, x_double_dot)
       // The MathLex parser handles multiple dots by nesting 'DotDiff' nodes.
       let dotCount = 0;
@@ -312,6 +323,7 @@ function treeToJS(tree) {
         current = current[1];
       }
       return `/* ${dotCount}-dot_derivative(${treeToJS(current)}) */`;
+    }
     case 'Partial':
       return `/* partial(${treeToJS(tree[1])}) */`;
     case 'Differential':
@@ -324,7 +336,7 @@ function treeToJS(tree) {
       return `/* divergence(${treeToJS(tree[1])}) */`;
     case 'Curl':
       return `/* curl(${treeToJS(tree[1])}) */`;
-    case 'Superscript':
+    case 'Superscript': {
       // This is often used for exponents, but can also be for other notations.
       // If it's a number, it's likely an exponent. Otherwise, it's a notation.
       // For now, treat as Math.pow if the superscript is a number, otherwise a placeholder.
@@ -334,13 +346,15 @@ function treeToJS(tree) {
         return `Math.pow(${base}, ${superscript})`;
       }
       return `/* superscript(${base}, ${superscript}) */`;
-    case 'Subscript':
+    }
+    case 'Subscript': {
       // Subscripts usually denote elements of a sequence/array or specific variables.
       // This is highly context-dependent. Treat as array access if base is an array/list,
       // otherwise as a composite variable name.
       const subBase = treeToJS(tree[1]);
       const subIndex = treeToJS(tree[2]);
       return `/* subscript(${subBase}, ${subIndex}) */`; // e.g., `${subBase}[${subIndex}]` if `subBase` is an array
+    }
 
     // Quantifiers
     case 'Forall':
@@ -351,7 +365,7 @@ function treeToJS(tree) {
       return `/* unique(${treeToJS(tree[1])}, ${treeToJS(tree[2])}) */`;
 
     // Function Calls (general and specific MathLex functions)
-    case 'Function':
+    case 'Function': {
       const funcNameNode = tree[1];
       const args = tree[2];
 
@@ -454,6 +468,7 @@ function treeToJS(tree) {
           // For custom functions or unrecognized ones, treat as direct call
           return `${funcName}(${jsArgs.join(',')})`;
       }
+    }
 
     // Quantum Mechanics Notation
     case 'Bra':
@@ -464,7 +479,7 @@ function treeToJS(tree) {
       return `/* braKet(${treeToJS(tree[1])}, ${treeToJS(tree[2])}) */`;
 
     // Other complex structures
-    case 'Integral':
+    case 'Integral': {
       // This is the specific integral node from the grammar, distinct from 'int' function.
       // Structure: ['Integral', integrand, differential_variable, bounds_object]
       // bounds_object: {lo: lower_bound_tree, hi: upper_bound_tree}
@@ -474,6 +489,7 @@ function treeToJS(tree) {
       const lowerBound = bounds.lo ? treeToJS(bounds.lo) : 'null';
       const upperBound = bounds.hi ? treeToJS(bounds.hi) : 'null';
       return `/* integral(${integrand}, ${diffVar}, ${lowerBound}, ${upperBound}) */`;
+    }
 
     case 'BigUnion':
       return `/* bigUnion(${treeToJS(tree[1])}, ${treeToJS(tree[2])}) */`;
@@ -509,7 +525,7 @@ export function parseMathExpression(mathExpression) {
     // If MathLex were an ES6 module, it would be imported here.
     tree = MathLex.parse(mathExpression);
   } catch (err) {
-    throw new Error(`MathLex parsing error: ${err.message}`);
+    throw new Error(`MathLex parsing error: ${err.message}`, { cause: err });
   }
 
   // Convert the MathLex parse tree into a JavaScript expression body.
