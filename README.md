@@ -35,6 +35,7 @@ make clean    # Clean build artifacts
 ## Architecture
 
 The application follows a "Functional Core, Imperative Shell" pattern:
+
 - Pure mathematical functions for parsing and computation
 - UI layer handles I/O and user interactions
 - State managed immutably through Vue's reactivity system
