@@ -1,11 +1,31 @@
-.PHONY: all build test coverage lint clean dev install
+.PHONY: all install test coverage lint format format-check build dev preview clean help
 
-# Default target
-all: install lint test build
+# Default target: everything CI gates on.
+all: install format-check lint coverage
 
-# Install dependencies
+# Install the exact dependency versions recorded in package-lock.json
 install:
-	npm install
+	npm ci
+
+# Run tests
+test:
+	npm test
+
+# Run tests with coverage; fails below the floor set in jest.config.cjs
+coverage:
+	npm run coverage
+
+# Run linter; any warning is an error
+lint:
+	npm run lint
+
+# Rewrite files in place to the project formatting
+format:
+	npm run format
+
+# Check formatting without changing anything
+format-check:
+	npm run format:check
 
 # Build for production
 build:
@@ -15,17 +35,9 @@ build:
 dev:
 	npm run dev
 
-# Run tests
-test:
-	npm test
-
-# Run tests with coverage
-coverage:
-	npm test -- --coverage
-
-# Run linter
-lint:
-	npx eslint app/ test/ --ext .js,.vue || true
+# Preview production build
+preview:
+	npm run preview
 
 # Clean build artifacts
 clean:
@@ -33,20 +45,18 @@ clean:
 	rm -rf coverage/
 	rm -rf node_modules/.cache/
 
-# Preview production build
-preview:
-	npm run preview
-
 # Help target
 help:
 	@echo "Available targets:"
-	@echo "  all      - Install, lint, test, and build"
-	@echo "  install  - Install npm dependencies"
-	@echo "  build    - Build for production"
-	@echo "  dev      - Run development server"
-	@echo "  test     - Run test suite"
-	@echo "  coverage - Run tests with coverage report"
-	@echo "  lint     - Run ESLint"
-	@echo "  clean    - Remove build artifacts"
-	@echo "  preview  - Preview production build"
-	@echo "  help     - Show this help message"
+	@echo "  all          - Install, then run every check CI runs"
+	@echo "  install      - Install the locked npm dependencies"
+	@echo "  test         - Run test suite"
+	@echo "  coverage     - Run tests and enforce the coverage floor"
+	@echo "  lint         - Run ESLint (warnings are errors)"
+	@echo "  format       - Format sources with Prettier"
+	@echo "  format-check - Check formatting with Prettier"
+	@echo "  build        - Build for production"
+	@echo "  dev          - Run development server"
+	@echo "  preview      - Preview production build"
+	@echo "  clean        - Remove build artifacts"
+	@echo "  help         - Show this help message"
