@@ -1,0 +1,10 @@
+# Third-party code checked into the tree verbatim: not ours to restyle.
+app/js/mathjax/
+app/js/mathjax-zip/
+app/js/mathlex.js
+app/js/Chart.min.js
+
+# Generated.
+coverage/
+dist/
+package-lock.json
