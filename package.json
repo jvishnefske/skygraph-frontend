@@ -20,6 +20,7 @@
     "@babel/core": "7.29.19",
     "@babel/preset-env": "7.29.17",
     "@eslint/js": "10.0.1",
+    "@jazzer.js/core": "4.0.0",
     "@vitejs/plugin-vue": "6.1.1",
     "@vue/test-utils": "2.6.0",
     "babel-jest": "30.5.2",

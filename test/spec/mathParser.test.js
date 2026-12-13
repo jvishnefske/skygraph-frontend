@@ -159,20 +159,27 @@ describe('constants', () => {
 });
 
 describe('variable names', () => {
-  it.each(['Math', 'eval', 'toString', 'valueOf', 'hasOwnProperty', 'NaN'])(
-    'refuses %s as a variable',
-    (name) => {
-      const result = parseMathExpression(name);
+  // Set: found by fuzz/fuzz_mathparser.cjs, a parameter named Set shadowed
+  // the constructor that set literals call.
+  it.each([
+    'Math',
+    'eval',
+    'toString',
+    'valueOf',
+    'hasOwnProperty',
+    'NaN',
+    'Set',
+  ])('refuses %s as a variable', (name) => {
+    const result = parseMathExpression(name);
 
-      expect(result.jsFunctionString).toBe(
-        `function() { return /*forbidden_var:${name}*/; }`,
-      );
-      expect(result.variables).toEqual([]);
-      expect(warn).toHaveBeenCalledWith(
-        `Forbidden variable name encountered: ${name}`,
-      );
-    },
-  );
+    expect(result.jsFunctionString).toBe(
+      `function() { return /*forbidden_var:${name}*/; }`,
+    );
+    expect(result.variables).toEqual([]);
+    expect(warn).toHaveBeenCalledWith(
+      `Forbidden variable name encountered: ${name}`,
+    );
+  });
 
   it('does not take names inherited from Object.prototype for constants', () => {
     // `constructor` exists on every object, but it is not one of the special
@@ -232,11 +239,18 @@ describe('functions', () => {
     expect(warn).toHaveBeenCalledWith('Invalid arguments for root function: 1');
   });
 
-  it('passes unknown functions through as plain calls', () => {
+  it('leaves unknown functions as a placeholder, never a call to a global', () => {
+    // A plain call would run whatever global has the typed name: fetch(x),
+    // alert(x), ... (found by fuzz/fuzz_mathparser.cjs).
     const result = parseMathExpression('f(x,y)');
 
-    expect(result.jsFunctionString).toBe('function(x, y) { return f(x,y); }');
+    expect(result.jsFunctionString).toBe(
+      'function(x, y) { return /* f(x,y) */; }',
+    );
     expect(result.variables).toEqual(['x', 'y']);
+    expect(warn).toHaveBeenCalledWith('Unknown function: f');
+    expect(body('alert(x)')).toBe('/* alert(x) */');
+    expect(compile('fetch(x)')(1)).toBeUndefined();
   });
 
   it('refuses a call whose callee is not a name', () => {
@@ -400,5 +414,45 @@ describe('notation without a JavaScript translation', () => {
       ['Variable', 'f'],
       ['Variable', 'g'],
     ]);
+  });
+});
+
+describe('placeholders inside expressions', () => {
+  // Found by fuzz/fuzz_mathparser.cjs: a placeholder used as an operand left
+  // `x + /* factorial(y) */`, which does not compile, and a placeholder
+  // holding another ended at the inner `*/`, so the rest ran as code.
+  it.each([
+    ['2^(3!)', '/* Math.pow(2, (/* factorial(3) * /)) */'],
+    ['x + y!', '/* x + /* factorial(y) * / */'],
+    ['x*Math', '/* x * /*forbidden_var:Math* / */'],
+  ])('turns all of %s into one placeholder', (expression, expected) => {
+    expect(body(expression)).toBe(expected);
+    expect(compile(expression)(1)).toBeUndefined();
+  });
+
+  it('keeps a placeholder inside another one a comment', () => {
+    // Before: `/* union(/* factorial(a) */, b) */`, where `, b) */` was code.
+    expect(body('a union b!')).toBe('/* union(a, /* factorial(b) * /) */');
+    const code = body('(a!) union (fetch(x)) union (b!)');
+    expect(code.startsWith('/*')).toBe(true);
+    expect(code.indexOf('*/')).toBe(code.length - 2);
+    expect(
+      compile('(a!) union (fetch(x)) union (b!)')(1, 2, 3),
+    ).toBeUndefined();
+  });
+});
+
+describe('repeated signs', () => {
+  // Found by fuzz/fuzz_mathparser.cjs: `--x` came out as JavaScript's
+  // decrement, which subtracts one from x (or does not compile at all).
+  it.each([
+    ['--x', '-(-x)', 5],
+    ['++x', '+(+x)', 5],
+    ['-+x', '-(+x)', -5],
+    ['---x', '-(-(-x))', -5],
+    ['1----x', '1 - -(-(-x))', 6],
+  ])('%s becomes %s', (expression, expected, value) => {
+    expect(body(expression)).toBe(expected);
+    expect(compile(expression)(5)).toBe(value);
   });
 });
