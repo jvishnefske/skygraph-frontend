@@ -1,0 +1,72 @@
+# Coverage-guided fuzzing of app/utils/mathParser.js with Jazzer.js: its
+# output is compiled as code, so the target checks it compiles and names
+# nothing beyond its parameters and Math (fuzz/README.md).
+name: Fuzz
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  schedule:
+    - cron: '17 4 * * *'
+  workflow_dispatch:
+    inputs:
+      seconds:
+        description: Seconds to fuzz each target
+        required: false
+        default: '600'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: fuzz-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  fuzz:
+    name: fuzz (${{ matrix.target }})
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        target: [mathparser]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: make install
+      - name: Restore/save corpus
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: fuzz/work/${{ matrix.target }}
+          key: fuzz-corpus-${{ matrix.target }}-${{ github.run_id }}
+          restore-keys: fuzz-corpus-${{ matrix.target }}-
+      - name: Fuzz
+        env:
+          TARGET: ${{ matrix.target }}
+          EVENT: ${{ github.event_name }}
+          INPUT_SECONDS: ${{ inputs.seconds }}
+        run: |
+          case "$EVENT" in
+            schedule) secs=600 ;;
+            workflow_dispatch) secs="${INPUT_SECONDS:-600}" ;;
+            *) secs=60 ;;
+          esac
+          case "$secs" in
+            ''|*[!0-9]*) echo "seconds must be a positive integer" >&2; exit 1 ;;
+          esac
+          mkdir -p "fuzz/work/$TARGET" fuzz/artifacts
+          npx jazzer "fuzz/fuzz_$TARGET.cjs" "fuzz/work/$TARGET" "fuzz/corpus/$TARGET" \
+            -i app/ --sync -- -max_total_time="$secs" -timeout=25 \
+            -rss_limit_mb=2048 -artifact_prefix="fuzz/artifacts/$TARGET-"
+      - name: Upload crashing inputs
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: fuzz-artifacts-${{ matrix.target }}
+          path: fuzz/artifacts/
+          if-no-files-found: ignore

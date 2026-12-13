@@ -1,4 +1,4 @@
-.PHONY: all install test coverage lint format format-check build dev preview clean help
+.PHONY: all install test coverage lint format format-check fuzz build dev preview clean help
 
 # Default target: everything CI gates on.
 all: install format-check lint coverage
@@ -27,6 +27,14 @@ format:
 format-check:
 	npm run format:check
 
+# Fuzz app/utils/mathParser.js with Jazzer.js (fuzz/README.md)
+FUZZ_SECONDS ?= 60
+fuzz:
+	mkdir -p fuzz/work/mathparser fuzz/artifacts
+	npx jazzer fuzz/fuzz_mathparser.cjs fuzz/work/mathparser fuzz/corpus/mathparser \
+		-i app/ --sync -- -max_total_time=$(FUZZ_SECONDS) -timeout=25 \
+		-artifact_prefix=fuzz/artifacts/mathparser-
+
 # Build for production
 build:
 	npm run build
@@ -44,6 +52,7 @@ clean:
 	rm -rf dist/
 	rm -rf coverage/
 	rm -rf node_modules/.cache/
+	rm -rf fuzz/work/ fuzz/artifacts/
 
 # Help target
 help:
@@ -55,6 +64,7 @@ help:
 	@echo "  lint         - Run ESLint (warnings are errors)"
 	@echo "  format       - Format sources with Prettier"
 	@echo "  format-check - Check formatting with Prettier"
+	@echo "  fuzz         - Fuzz the math parser (FUZZ_SECONDS, default 60)"
 	@echo "  build        - Build for production"
 	@echo "  dev          - Run development server"
 	@echo "  preview      - Preview production build"

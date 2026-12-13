@@ -89,6 +89,9 @@ const forbiddenWords = [
   'Number',
   'Object',
   'prototype',
+  // The translation builds sets with `new Set(...)`; a parameter named Set
+  // would shadow the constructor.
+  'Set',
   'String',
   'toString',
   'undefined',
@@ -114,6 +117,49 @@ function contains(obj, key) {
 // A temporary array to collect variable names encountered during tree traversal.
 // It is reset for each call to parseMathExpression.
 let collectedFunctionVars = [];
+
+// Set when the translation leaves a placeholder comment. It is reset for each
+// call to parseMathExpression.
+let leftPlaceholder = false;
+
+/**
+ * Writes `text` as a comment standing in for notation that has no JavaScript
+ * translation. A placeholder may hold others (`/* union(/* factorial(a) * /,
+ * b) * /`), so every star-slash that would end the comment early is broken
+ * up: text inside a placeholder can never escape it and run as code.
+ *
+ * @param {string} text - What the placeholder says.
+ * @param {boolean} [spaced=true] - Whether to pad the text with spaces.
+ * @returns {string} The comment.
+ */
+function placeholder(text, spaced = true) {
+  leftPlaceholder = true;
+  const pad = spaced ? ' ' : '';
+  return `/*${pad}${text.replaceAll('*/', '* /')}${pad}*/`;
+}
+
+/**
+ * Whether `code` is exactly one comment (as {@link placeholder} writes them).
+ *
+ * @param {string} code - A translated expression.
+ * @returns {boolean} True if nothing but the comment is there.
+ */
+function isPlaceholder(code) {
+  return code.startsWith('/*') && code.indexOf('*/') === code.length - 2;
+}
+
+/**
+ * Applies a unary `+` or `-` to a translated operand. An operand that starts
+ * with a sign is parenthesised: `-` then `-x` must not run together into the
+ * decrement `--x` (which changes x, or does not compile at all).
+ *
+ * @param {string} sign - '+' or '-'.
+ * @param {string} operand - The translated operand.
+ * @returns {string} The signed expression.
+ */
+function prefix(sign, operand) {
+  return /^[+-]/.test(operand) ? `${sign}(${operand})` : `${sign}${operand}`;
+}
 
 /**
  * Recursively converts a MathLex parse tree node into a JavaScript expression string.
@@ -157,9 +203,9 @@ function treeToJS(tree) {
     case 'Exponent':
       return `Math.pow(${treeToJS(tree[1])}, ${treeToJS(tree[2])})`;
     case 'Positive':
-      return `+${treeToJS(tree[1])}`;
+      return prefix('+', treeToJS(tree[1]));
     case 'Negative':
-      return `-${treeToJS(tree[1])}`;
+      return prefix('-', treeToJS(tree[1]));
     case 'PlusMinus':
       // Represents a value that can be either sum or difference.
       // This is ambiguous for a single JS expression. Returning the sum for now.
@@ -185,7 +231,7 @@ function treeToJS(tree) {
         return varName;
       } else {
         console.warn(`Forbidden variable name encountered: ${varName}`);
-        return `/*forbidden_var:${varName}*/`;
+        return placeholder(`forbidden_var:${varName}`, false);
       }
     }
     case 'Constant': {
@@ -196,7 +242,7 @@ function treeToJS(tree) {
         // For other mathematical constants like 'gamma', 'tau', or set notations like 'C', 'R', 'Z', etc.
         // These don't have direct JS equivalents and might need custom objects or be treated as variables.
         console.warn(`Unsupported constant: ${tree[1]}`);
-        return `/*unsupported_constant:${tree[1]}*/`;
+        return placeholder(`unsupported_constant:${tree[1]}`, false);
       }
     }
 
@@ -206,7 +252,7 @@ function treeToJS(tree) {
     case 'AbsVal':
       return `Math.abs(${treeToJS(tree[1])})`;
     case 'Norm':
-      return `/* norm(${treeToJS(tree[1])}) */`; // Requires vector/matrix library
+      return placeholder(`norm(${treeToJS(tree[1])})`); // Requires vector/matrix library
 
     // Logical Operations
     case 'Equal':
@@ -241,15 +287,23 @@ function treeToJS(tree) {
 
     // Relational (non-equality)
     case 'RatioEqual':
-      return `/* ratio_equal(${treeToJS(tree[1])}, ${treeToJS(tree[2])}) */`;
+      return placeholder(
+        `ratio_equal(${treeToJS(tree[1])}, ${treeToJS(tree[2])})`,
+      );
     case 'Congruent':
-      return `/* congruent(${treeToJS(tree[1])}, ${treeToJS(tree[2])}) */`;
+      return placeholder(
+        `congruent(${treeToJS(tree[1])}, ${treeToJS(tree[2])})`,
+      );
     case 'Similar':
-      return `/* similar(${treeToJS(tree[1])}, ${treeToJS(tree[2])}) */`;
+      return placeholder(`similar(${treeToJS(tree[1])}, ${treeToJS(tree[2])})`);
     case 'Parallel':
-      return `/* parallel(${treeToJS(tree[1])}, ${treeToJS(tree[2])}) */`;
+      return placeholder(
+        `parallel(${treeToJS(tree[1])}, ${treeToJS(tree[2])})`,
+      );
     case 'Perpendicular':
-      return `/* perpendicular(${treeToJS(tree[1])}, ${treeToJS(tree[2])}) */`;
+      return placeholder(
+        `perpendicular(${treeToJS(tree[1])}, ${treeToJS(tree[2])})`,
+      );
     case 'Divides':
       return `((${treeToJS(tree[2])}) % (${treeToJS(tree[1])}) === 0)`;
     case 'NotDivides':
@@ -257,21 +311,33 @@ function treeToJS(tree) {
 
     // Set Operations
     case 'Union':
-      return `/* union(${treeToJS(tree[1])}, ${treeToJS(tree[2])}) */`;
+      return placeholder(`union(${treeToJS(tree[1])}, ${treeToJS(tree[2])})`);
     case 'Intersection':
-      return `/* intersection(${treeToJS(tree[1])}, ${treeToJS(tree[2])}) */`;
+      return placeholder(
+        `intersection(${treeToJS(tree[1])}, ${treeToJS(tree[2])})`,
+      );
     case 'SetDiff':
-      return `/* setDifference(${treeToJS(tree[1])}, ${treeToJS(tree[2])}) */`;
+      return placeholder(
+        `setDifference(${treeToJS(tree[1])}, ${treeToJS(tree[2])})`,
+      );
     case 'Subset':
-      return `/* isSubset(${treeToJS(tree[1])}, ${treeToJS(tree[2])}) */`;
+      return placeholder(
+        `isSubset(${treeToJS(tree[1])}, ${treeToJS(tree[2])})`,
+      );
     case 'Superset':
-      return `/* isSuperset(${treeToJS(tree[1])}, ${treeToJS(tree[2])}) */`;
+      return placeholder(
+        `isSuperset(${treeToJS(tree[1])}, ${treeToJS(tree[2])})`,
+      );
     case 'ProperSubset':
-      return `/* isProperSubset(${treeToJS(tree[1])}, ${treeToJS(tree[2])}) */`;
+      return placeholder(
+        `isProperSubset(${treeToJS(tree[1])}, ${treeToJS(tree[2])})`,
+      );
     case 'ProperSuperset':
-      return `/* isProperSuperset(${treeToJS(tree[1])}, ${treeToJS(tree[2])}) */`;
+      return placeholder(
+        `isProperSuperset(${treeToJS(tree[1])}, ${treeToJS(tree[2])})`,
+      );
     case 'Inclusion': // Element in set
-      return `/* ${treeToJS(tree[2])}.has(${treeToJS(tree[1])}) */`;
+      return placeholder(`${treeToJS(tree[2])}.has(${treeToJS(tree[1])})`);
     case 'Set': {
       const setElements = tree[1].map((item) => treeToJS(item)).join(', ');
       return `new Set([${setElements}])`;
@@ -283,12 +349,16 @@ function treeToJS(tree) {
     }
     case 'SetBuilder': // { x : P(x) }
       // This is complex and requires a filter/map operation over a domain.
-      return `/* setBuilder(${treeToJS(tree[1])}, ${treeToJS(tree[2])}) */`;
+      return placeholder(
+        `setBuilder(${treeToJS(tree[1])}, ${treeToJS(tree[2])})`,
+      );
     case 'Range':
       // tree[1] is start inclusive, tree[4] is end inclusive
       // tree[2] is start value, tree[3] is end value
       // This is a conceptual range, not a direct JS array.
-      return `/* range(${treeToJS(tree[2])}, ${treeToJS(tree[3])}, ${tree[1] ? 'inclusive_start' : 'exclusive_start'}, ${tree[4] ? 'inclusive_end' : 'exclusive_end'}) */`;
+      return placeholder(
+        `range(${treeToJS(tree[2])}, ${treeToJS(tree[3])}, ${tree[1] ? 'inclusive_start' : 'exclusive_start'}, ${tree[4] ? 'inclusive_end' : 'exclusive_end'})`,
+      );
 
     // Vector/Matrix Operations
     case 'Vector': {
@@ -296,23 +366,31 @@ function treeToJS(tree) {
       return `[${vectorElements}]`; // Simple array for now, could be a custom Vector class
     }
     case 'DotProduct':
-      return `/* dotProduct(${treeToJS(tree[1])}, ${treeToJS(tree[2])}) */`;
+      return placeholder(
+        `dotProduct(${treeToJS(tree[1])}, ${treeToJS(tree[2])})`,
+      );
     case 'CrossProduct':
-      return `/* crossProduct(${treeToJS(tree[1])}, ${treeToJS(tree[2])}) */`;
+      return placeholder(
+        `crossProduct(${treeToJS(tree[1])}, ${treeToJS(tree[2])})`,
+      );
     case 'WedgeProduct':
-      return `/* wedgeProduct(${treeToJS(tree[1])}, ${treeToJS(tree[2])}) */`;
+      return placeholder(
+        `wedgeProduct(${treeToJS(tree[1])}, ${treeToJS(tree[2])})`,
+      );
     case 'TensorProduct':
-      return `/* tensorProduct(${treeToJS(tree[1])}, ${treeToJS(tree[2])}) */`;
+      return placeholder(
+        `tensorProduct(${treeToJS(tree[1])}, ${treeToJS(tree[2])})`,
+      );
     case 'Vectorizer':
-      return `/* vectorizer(${treeToJS(tree[1])}) */`;
+      return placeholder(`vectorizer(${treeToJS(tree[1])})`);
     case 'UnitVectorizer':
-      return `/* unitVectorizer(${treeToJS(tree[1])}) */`;
+      return placeholder(`unitVectorizer(${treeToJS(tree[1])})`);
 
     // Calculus and Special Functions/Operators
     case 'Factorial':
-      return `/* factorial(${treeToJS(tree[1])}) */`; // Requires a factorial function
+      return placeholder(`factorial(${treeToJS(tree[1])})`); // Requires a factorial function
     case 'Prime':
-      return `/* prime(${treeToJS(tree[1])}) */`; // Placeholder for derivative notation (f')
+      return placeholder(`prime(${treeToJS(tree[1])})`); // Placeholder for derivative notation (f')
     case 'DotDiff': {
       // This represents derivatives with respect to time (e.g., x_dot, x_double_dot)
       // The MathLex parser handles multiple dots by nesting 'DotDiff' nodes.
@@ -322,20 +400,20 @@ function treeToJS(tree) {
         dotCount++;
         current = current[1];
       }
-      return `/* ${dotCount}-dot_derivative(${treeToJS(current)}) */`;
+      return placeholder(`${dotCount}-dot_derivative(${treeToJS(current)})`);
     }
     case 'Partial':
-      return `/* partial(${treeToJS(tree[1])}) */`;
+      return placeholder(`partial(${treeToJS(tree[1])})`);
     case 'Differential':
-      return `/* differential(${treeToJS(tree[1])}) */`;
+      return placeholder(`differential(${treeToJS(tree[1])})`);
     case 'Change':
-      return `/* change(${treeToJS(tree[1])}) */`;
+      return placeholder(`change(${treeToJS(tree[1])})`);
     case 'Gradient':
-      return `/* gradient(${treeToJS(tree[1])}) */`;
+      return placeholder(`gradient(${treeToJS(tree[1])})`);
     case 'Divergence':
-      return `/* divergence(${treeToJS(tree[1])}) */`;
+      return placeholder(`divergence(${treeToJS(tree[1])})`);
     case 'Curl':
-      return `/* curl(${treeToJS(tree[1])}) */`;
+      return placeholder(`curl(${treeToJS(tree[1])})`);
     case 'Superscript': {
       // This is often used for exponents, but can also be for other notations.
       // If it's a number, it's likely an exponent. Otherwise, it's a notation.
@@ -345,7 +423,7 @@ function treeToJS(tree) {
       if (!isNaN(parseFloat(superscript)) && isFinite(superscript)) {
         return `Math.pow(${base}, ${superscript})`;
       }
-      return `/* superscript(${base}, ${superscript}) */`;
+      return placeholder(`superscript(${base}, ${superscript})`);
     }
     case 'Subscript': {
       // Subscripts usually denote elements of a sequence/array or specific variables.
@@ -353,16 +431,16 @@ function treeToJS(tree) {
       // otherwise as a composite variable name.
       const subBase = treeToJS(tree[1]);
       const subIndex = treeToJS(tree[2]);
-      return `/* subscript(${subBase}, ${subIndex}) */`; // e.g., `${subBase}[${subIndex}]` if `subBase` is an array
+      return placeholder(`subscript(${subBase}, ${subIndex})`); // e.g., `${subBase}[${subIndex}]` if `subBase` is an array
     }
 
     // Quantifiers
     case 'Forall':
-      return `/* forall(${treeToJS(tree[1])}, ${treeToJS(tree[2])}) */`;
+      return placeholder(`forall(${treeToJS(tree[1])}, ${treeToJS(tree[2])})`);
     case 'Exists':
-      return `/* exists(${treeToJS(tree[1])}, ${treeToJS(tree[2])}) */`;
+      return placeholder(`exists(${treeToJS(tree[1])}, ${treeToJS(tree[2])})`);
     case 'Unique':
-      return `/* unique(${treeToJS(tree[1])}, ${treeToJS(tree[2])}) */`;
+      return placeholder(`unique(${treeToJS(tree[1])}, ${treeToJS(tree[2])})`);
 
     // Function Calls (general and specific MathLex functions)
     case 'Function': {
@@ -374,7 +452,7 @@ function treeToJS(tree) {
           'Expected function name to be a variable, but got:',
           funcNameNode,
         );
-        return `/* invalid_function_name */`;
+        return placeholder(`invalid_function_name`);
       }
       const funcName = funcNameNode[1];
       const jsArgs = args.map((argTree) => treeToJS(argTree));
@@ -416,13 +494,13 @@ function treeToJS(tree) {
         case 'asech':
         case 'acoth':
           // These are not directly in Math, need to implement via sin/cos/tan
-          return `/* ${funcName}(${jsArgs.join(',')}) */`;
+          return placeholder(`${funcName}(${jsArgs.join(',')})`);
         case 'root': // root(x, n) -> Math.pow(x, 1/n)
           if (jsArgs.length === 2) {
             return `Math.pow(${jsArgs[0]}, 1/${jsArgs[1]})`;
           }
           console.warn(`Invalid arguments for root function: ${jsArgs.length}`);
-          return `/* root(${jsArgs.join(',')}) */`;
+          return placeholder(`root(${jsArgs.join(',')})`);
 
         // Aggregation functions (sum, prod, big union, big intersect)
         case 'sum':
@@ -431,52 +509,55 @@ function treeToJS(tree) {
         case 'Intersect':
           // These require iterating over a range, which is complex in simple JS.
           // The arguments structure for these is complex (e.g., [expression, variable, lower_bound, upper_bound])
-          return `/* ${funcName}(${jsArgs.join(',')}) */`;
+          return placeholder(`${funcName}(${jsArgs.join(',')})`);
         case 'lim':
         case 'limit':
           // Arguments: [expression, variable, limit_point]
-          return `/* limit(${jsArgs.join(',')}) */`;
+          return placeholder(`limit(${jsArgs.join(',')})`);
 
         // Calculus operators (often require symbolic libraries or specific numerical methods)
         case 'int':
         case 'integral':
           // Arguments: [integrand, variable, lower_bound, upper_bound]
-          return `/* integral(${jsArgs.join(',')}) */`;
+          return placeholder(`integral(${jsArgs.join(',')})`);
         case 'diff': // Differential, arguments: [expression, variable]
-          return `/* diff(${jsArgs.join(',')}) */`;
+          return placeholder(`diff(${jsArgs.join(',')})`);
         case 'pdiff': // Partial differential, arguments: [expression, variable]
-          return `/* pdiff(${jsArgs.join(',')}) */`;
+          return placeholder(`pdiff(${jsArgs.join(',')})`);
         case 'grad':
         case 'div':
         case 'curl':
-          return `/* ${funcName}(${jsArgs.join(',')}) */`;
+          return placeholder(`${funcName}(${jsArgs.join(',')})`);
 
         // Combinatorics
         case 'combination': // C(n, k)
         case 'comb':
-          return `/* combination(${jsArgs.join(',')}) */`;
+          return placeholder(`combination(${jsArgs.join(',')})`);
         case 'perm': // P(n, k)
-          return `/* permutation(${jsArgs.join(',')}) */`;
+          return placeholder(`permutation(${jsArgs.join(',')})`);
         case 'choose': // Alias for combination
-          return `/* choose(${jsArgs.join(',')}) */`;
+          return placeholder(`choose(${jsArgs.join(',')})`);
 
         // Special functions
         case 'Gamma':
-          return `/* Gamma(${jsArgs.join(',')}) */`; // Requires a Gamma function implementation
+          return placeholder(`Gamma(${jsArgs.join(',')})`); // Requires a Gamma function implementation
 
         default:
-          // For custom functions or unrecognized ones, treat as direct call
-          return `${funcName}(${jsArgs.join(',')})`;
+          // Nothing defines other functions here: a direct call would reach
+          // whatever global has the name the user typed (`fetch(x)`,
+          // `alert(x)`), so it stays a placeholder like the rest.
+          console.warn(`Unknown function: ${funcName}`);
+          return placeholder(`${funcName}(${jsArgs.join(',')})`);
       }
     }
 
     // Quantum Mechanics Notation
     case 'Bra':
-      return `/* bra(${treeToJS(tree[1])}) */`;
+      return placeholder(`bra(${treeToJS(tree[1])})`);
     case 'Ket':
-      return `/* ket(${treeToJS(tree[1])}) */`;
+      return placeholder(`ket(${treeToJS(tree[1])})`);
     case 'BraKet':
-      return `/* braKet(${treeToJS(tree[1])}, ${treeToJS(tree[2])}) */`;
+      return placeholder(`braKet(${treeToJS(tree[1])}, ${treeToJS(tree[2])})`);
 
     // Other complex structures
     case 'Integral': {
@@ -488,18 +569,24 @@ function treeToJS(tree) {
       const bounds = tree[3];
       const lowerBound = bounds.lo ? treeToJS(bounds.lo) : 'null';
       const upperBound = bounds.hi ? treeToJS(bounds.hi) : 'null';
-      return `/* integral(${integrand}, ${diffVar}, ${lowerBound}, ${upperBound}) */`;
+      return placeholder(
+        `integral(${integrand}, ${diffVar}, ${lowerBound}, ${upperBound})`,
+      );
     }
 
     case 'BigUnion':
-      return `/* bigUnion(${treeToJS(tree[1])}, ${treeToJS(tree[2])}) */`;
+      return placeholder(
+        `bigUnion(${treeToJS(tree[1])}, ${treeToJS(tree[2])})`,
+      );
     case 'BigIntersect':
-      return `/* bigIntersect(${treeToJS(tree[1])}, ${treeToJS(tree[2])}) */`;
+      return placeholder(
+        `bigIntersect(${treeToJS(tree[1])}, ${treeToJS(tree[2])})`,
+      );
 
     default:
       // For any other unsupported token, return an error placeholder.
       console.warn(`Unhandled MathLex node type: ${token}`, tree);
-      return `/* unsupported_token:${token} */`;
+      return placeholder(`unsupported_token:${token}`);
   }
 }
 
@@ -529,7 +616,14 @@ export function parseMathExpression(mathExpression) {
   }
 
   // Convert the MathLex parse tree into a JavaScript expression body.
-  const jsBody = treeToJS(tree);
+  leftPlaceholder = false;
+  let jsBody = treeToJS(tree);
+  // A placeholder inside an expression (`x + /* factorial(y) */`) would leave
+  // an operator without an operand; the whole expression has no translation
+  // then, and becomes one placeholder, so the function string still compiles.
+  if (leftPlaceholder && !isPlaceholder(jsBody)) {
+    jsBody = placeholder(jsBody);
+  }
 
   // Sort the collected variables alphabetically for a consistent function signature.
   const sortedVars = collectedFunctionVars.sort();
