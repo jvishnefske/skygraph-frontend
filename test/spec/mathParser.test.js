@@ -332,6 +332,22 @@ describe('comparison and logic', () => {
     }
   });
 
+  it('translates nested iff and xor in linear time and size', () => {
+    // Found by fuzz/fuzz_mathparser.cjs: each level used to repeat both
+    // operands, so 24 nested `<->` took seconds and megabytes of code.
+    const depth = 24;
+    const iff =
+      Array.from({ length: depth }, () => '[a <-> ').join('') +
+      'b' +
+      ']'.repeat(depth);
+    const start = Date.now();
+    const { jsFunctionString } = parseMathExpression(iff);
+    expect(Date.now() - start).toBeLessThan(1000);
+    expect(jsFunctionString.length).toBeLessThan(40 * depth);
+    expect(compile('(a <-> b) xor (a <-> b)')(true, false)).toBe(false);
+    expect(compile('(a xor b) <-> (b xor a)')(true, false)).toBe(true);
+  });
+
   it('negates', () => {
     expect(compile('!a')(true)).toBe(false);
     expect(compile('not a')(false)).toBe(true);
