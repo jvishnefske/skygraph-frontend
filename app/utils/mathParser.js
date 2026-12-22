@@ -273,13 +273,17 @@ function treeToJS(tree) {
       return `(${treeToJS(tree[1])} || ${treeToJS(tree[2])})`;
     case 'Not':
       return `!(${treeToJS(tree[1])})`;
+    // Iff and Xor compare truth values, so each operand is translated (and
+    // written) once: spelling them as `(a && b) || (!a && !b)` doubled both
+    // operands at every level, and nested `<->` grew exponentially in time
+    // and in the length of the generated code.
     case 'Iff': // If and only if (logical equivalence)
-      return `((${treeToJS(tree[1])} && ${treeToJS(tree[2])}) || (!${treeToJS(tree[1])} && !${treeToJS(tree[2])}))`;
+      return `(!(${treeToJS(tree[1])}) === !(${treeToJS(tree[2])}))`;
     case 'Implies': // Implication (A -> B is !A || B)
       // tree[3] indicates direction, but for JS, A -> B is always !A || B
       return `(!(${treeToJS(tree[1])}) || (${treeToJS(tree[2])}))`;
     case 'Xor': // Exclusive OR
-      return `((${treeToJS(tree[1])} || ${treeToJS(tree[2])}) && !(${treeToJS(tree[1])} && ${treeToJS(tree[2])}))`;
+      return `(!(${treeToJS(tree[1])}) !== !(${treeToJS(tree[2])}))`;
     case 'Equivalent':
       return `(${treeToJS(tree[1])} === ${treeToJS(tree[2])})`;
     case 'NotEquivalent':
