@@ -126,9 +126,9 @@ function checkNode(node, names, queue) {
   }
 }
 
-function check(source, result) {
-  const code = result.jsFunctionString;
-  const header = HEADER.exec(code);
+/** The header's parameters, checked against `variables`. */
+function checkParams(source, result) {
+  const header = HEADER.exec(result.jsFunctionString);
   if (header === null) fail('not a function string', source, result);
   const params = header[1] === '' ? [] : header[1].split(', ');
   if (params.join() !== result.variables.join()) {
@@ -139,10 +139,16 @@ function check(source, result) {
       fail(`bad parameter name ${name}`, source, result);
     }
   }
+  return params;
+}
 
+/** The function string's syntax tree: one plain anonymous function. */
+function parseFunction(source, result) {
   let program;
   try {
-    program = parse(`(${code});`, { sourceType: 'script' }).program;
+    program = parse(`(${result.jsFunctionString});`, {
+      sourceType: 'script',
+    }).program;
   } catch (err) {
     fail(`does not parse: ${err.message}`, source, result);
   }
@@ -159,6 +165,12 @@ function check(source, result) {
   ) {
     fail('not one plain function expression', source, result);
   }
+  return fn;
+}
+
+function check(source, result) {
+  const params = checkParams(source, result);
+  const fn = parseFunction(source, result);
   const parsedParams = fn.params.map((p) =>
     p.type === 'Identifier' ? p.name : null,
   );

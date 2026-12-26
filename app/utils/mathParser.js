@@ -644,7 +644,7 @@ export function parseMathExpression(mathExpression) {
 
   // Sort the collected variables by UTF-16 code units (what a bare sort() does)
   // for a consistent function signature.
-  const sortedVars = collectedFunctionVars.sort(compareCodeUnits);
+  const sortedVars = collectedFunctionVars.toSorted(compareCodeUnits);
 
   // Construct the full JavaScript function string.
   const jsFunctionString = `function(${sortedVars.join(', ')}) { return ${jsBody}; }`;
