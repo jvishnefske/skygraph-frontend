@@ -114,6 +114,19 @@ function contains(obj, key) {
   return Object.hasOwn(obj, key);
 }
 
+/**
+ * Orders two strings by their UTF-16 code units, the order a bare `sort()`
+ * uses (so `X` comes before `a`), but stated explicitly and independent of
+ * the locale.
+ *
+ * @param {string} a - The first string.
+ * @param {string} b - The second string.
+ * @returns {number} Negative, zero or positive, as `Array.prototype.sort` expects.
+ */
+function compareCodeUnits(a, b) {
+  return Number(a > b) - Number(a < b);
+}
+
 // A temporary array to collect variable names encountered during tree traversal.
 // It is reset for each call to parseMathExpression.
 let collectedFunctionVars = [];
@@ -629,8 +642,9 @@ export function parseMathExpression(mathExpression) {
     jsBody = placeholder(jsBody);
   }
 
-  // Sort the collected variables alphabetically for a consistent function signature.
-  const sortedVars = collectedFunctionVars.sort();
+  // Sort the collected variables by UTF-16 code units (what a bare sort() does)
+  // for a consistent function signature.
+  const sortedVars = collectedFunctionVars.toSorted(compareCodeUnits);
 
   // Construct the full JavaScript function string.
   const jsFunctionString = `function(${sortedVars.join(', ')}) { return ${jsBody}; }`;

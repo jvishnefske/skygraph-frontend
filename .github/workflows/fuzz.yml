@@ -60,7 +60,7 @@ jobs:
             ''|*[!0-9]*) echo "seconds must be a positive integer" >&2; exit 1 ;;
           esac
           mkdir -p "fuzz/work/$TARGET" fuzz/artifacts
-          npx jazzer "fuzz/fuzz_$TARGET.cjs" "fuzz/work/$TARGET" "fuzz/corpus/$TARGET" \
+          ./node_modules/.bin/jazzer "fuzz/fuzz_$TARGET.cjs" "fuzz/work/$TARGET" "fuzz/corpus/$TARGET" \
             -i app/ --sync -- -max_total_time="$secs" -timeout=25 \
             -rss_limit_mb=2048 -artifact_prefix="fuzz/artifacts/$TARGET-"
       - name: Upload crashing inputs
