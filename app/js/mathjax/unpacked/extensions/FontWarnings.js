@@ -88,7 +88,7 @@
 (function (HUB,HTML) {
   var VERSION = "2.3";
 
-  var STIXURL = "http://www.stixfonts.org/";
+  var STIXURL = "https://www.stixfonts.org/";
   var MATHJAXURL = "https://github.com/mathjax/MathJax/tree/master/fonts/HTML-CSS/TeX/otf";
   
   var CONFIG = HUB.CombineConfig("FontWarnings",{

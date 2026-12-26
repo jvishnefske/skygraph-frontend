@@ -214,8 +214,8 @@ MathJax.Hub.Register.StartupHook("TeX Jax Ready",function () {
     //
     //  Look for a superscript, or an up arrow
     //  
-    ParseSuperscript: function (c) {
-      c = this.string.charAt(++this.i);
+    ParseSuperscript: function () {
+      var c = this.string.charAt(++this.i);
       if (c === "{") {
         this.i++; var m = this.Find("}");
         if (m === "-.") {this.sup += "{-}{\\cdot}"}

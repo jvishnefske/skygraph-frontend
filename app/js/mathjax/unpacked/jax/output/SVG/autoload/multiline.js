@@ -58,7 +58,7 @@ MathJax.Hub.Register.StartupHook("SVG Jax Ready",function () {
     //
     // Handle breaking an mrow into separate lines
     //
-    SVGmultiline: function (svg) {
+    SVGmultiline: function () {
 
       //
       //  Find the parent element and mark it as multiline
@@ -87,7 +87,7 @@ MathJax.Hub.Register.StartupHook("SVG Jax Ready",function () {
       //  Start with a fresh SVG element
       //  and make it full width if we are breaking to a specific width
       //
-      svg = this.SVG();
+      var svg = this.SVG();
       if (SVG.linebreakWidth < SVG.BIGDIMEN) {svg.w = SVG.linebreakWidth}
         else {svg.w = SVG.cwidth/SVG.em * 1000}
 

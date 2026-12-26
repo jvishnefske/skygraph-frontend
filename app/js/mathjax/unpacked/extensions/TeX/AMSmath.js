@@ -303,7 +303,6 @@ MathJax.Hub.Register.StartupHook("TeX Jax Ready",function () {
       return STACKITEM.AMSarray(begin.name,numbered,taggable,this.stack).With({
         arraydef: {
           displaystyle: true,
-          rowspacing: ".5em",
           columnalign: align,
           columnspacing: (spacing||"1em"),
           rowspacing: "3pt",

@@ -49,6 +49,15 @@ describe('parseMathExpression result', () => {
     );
   });
 
+  it('orders variables by code unit, capitals first, whatever the locale', () => {
+    const result = parseMathExpression('b*X+a');
+
+    expect(result.variables).toEqual(['X', 'a', 'b']);
+    expect(result.jsFunctionString).toBe(
+      'function(X, a, b) { return b * X + a; }',
+    );
+  });
+
   it('does not carry variables over from a previous call', () => {
     parseMathExpression('a+b');
 

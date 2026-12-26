@@ -30,7 +30,7 @@
     version: "2.3"
   };
 
-  var STIXURL = "http://www.stixfonts.org/";
+  var STIXURL = "https://www.stixfonts.org/";
   var MENU = MathJax.Menu;
 
   var CONFIG = HUB.CombineConfig("HelpDialog",{

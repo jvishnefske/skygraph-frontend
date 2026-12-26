@@ -57,6 +57,23 @@ Every push to `main` and every pull request runs four jobs (`.github/workflows/c
 
 Tool versions are pinned: Node by `.nvmrc`, everything else by `package-lock.json`. The coverage floor is the level measured when the gate was introduced; raise it when coverage goes up, never lower it. Third-party code vendored under `app/js` (MathJax, MathLex, Chart.js) is the only code left out of linting, formatting and coverage.
 
+### Local changes to vendored MathJax
+
+`app/js/mathjax` is MathJax 2.3 as released, with these small fixes (MathJax
+2.7.9, the last v2 release, still has every one of the original lines):
+
+- `extensions/TeX/color.js` (packed and unpacked): `\textcolor` now restores
+  the colour that was in effect before it, instead of leaving its own colour
+  set for the rest of the group.
+- Behaviour-preserving clean-ups in the unpacked sources: a duplicate
+  `rowspacing` key (`AMSmath.js`) and a duplicate `'.'` operator entry
+  (`mml/jax.js`) lose the entry the later one overrode, and two reassigned
+  parameters (`mhchem.js`, `SVG/autoload/multiline.js`) become locals. In
+  `mml2jax.js`, `!a === !b` is written `Boolean(a) === Boolean(b)`.
+- Links to mathjax.org help and stixfonts.org use https.
+- The test and documentation pages declare `lang="en"`, label their inputs
+  and use a centred `div` instead of `<center>`.
+
 ## Architecture
 
 The application follows a "Functional Core, Imperative Shell" pattern:

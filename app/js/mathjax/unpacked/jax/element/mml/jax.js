@@ -1625,7 +1625,6 @@ MathJax.ElementJax.mml.Augment({
         '+': MO.BIN4,          // plus sign
         ',': [0,3,TEXCLASS.PUNCT,{linebreakstyle:"after", separator: true}], // comma
         '-': MO.BIN4,          // hyphen-minus
-        '.': [3,3,TEXCLASS.ORD], // full stop
         '/': MO.ORD11,         // solidus
         ':': [1,2,TEXCLASS.REL], // colon
         ';': [0,3,TEXCLASS.PUNCT,{linebreakstyle:"after", separator: true}], // semicolon

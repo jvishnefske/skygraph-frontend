@@ -31,7 +31,7 @@ format-check:
 FUZZ_SECONDS ?= 60
 fuzz:
 	mkdir -p fuzz/work/mathparser fuzz/artifacts
-	npx jazzer fuzz/fuzz_mathparser.cjs fuzz/work/mathparser fuzz/corpus/mathparser \
+	./node_modules/.bin/jazzer fuzz/fuzz_mathparser.cjs fuzz/work/mathparser fuzz/corpus/mathparser \
 		-i app/ --sync -- -max_total_time=$(FUZZ_SECONDS) -timeout=25 \
 		-artifact_prefix=fuzz/artifacts/mathparser-
 
