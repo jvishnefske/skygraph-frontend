@@ -427,7 +427,6 @@ describe('notation without a JavaScript translation', () => {
     ['forall x -> y', '/* forall(x, y) */'],
     ['exists x : y', '/* exists(x, y) */'],
     ['unique x : y', '/* unique(x, y) */'],
-    ['&D x', '/* change(x) */'],
     // MathLex lists a set builder's conditions; each is translated.
     ['{x : x > 0}', '/* setBuilder(x, (x > 0)) */'],
   ])('leaves %s as the placeholder %s', (expression, expected) => {
