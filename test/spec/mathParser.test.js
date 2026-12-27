@@ -427,9 +427,16 @@ describe('notation without a JavaScript translation', () => {
     ['forall x -> y', '/* forall(x, y) */'],
     ['exists x : y', '/* exists(x, y) */'],
     ['unique x : y', '/* unique(x, y) */'],
+    // MathLex lists a set builder's conditions; each is translated.
+    ['{x : x > 0}', '/* setBuilder(x, (x > 0)) */'],
   ])('leaves %s as the placeholder %s', (expression, expected) => {
     expect(body(expression)).toBe(expected);
     expect(warn).not.toHaveBeenCalled();
+  });
+
+  it('reads empty parentheses as zero', () => {
+    expect(body('()')).toBe('(0)');
+    expect(compile('()')()).toBe(0);
   });
 
   it('flags node types it does not know at all', () => {

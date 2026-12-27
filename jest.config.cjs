@@ -23,15 +23,15 @@ module.exports = {
   coverageReporters: ['text', 'lcov', 'json-summary'],
 
   // Coverage floor: the run fails if coverage drops below these figures.
-  // They are the values measured when the gate was introduced (lines 144/156,
-  // statements 148/160, functions 7/7, branches 144/155); raise them as
-  // coverage improves, never lower them.
+  // They are the values last measured (lines 158/168, statements 162/172,
+  // functions 11/11, branches 157/166); raise them as coverage improves,
+  // never lower them.
   coverageThreshold: {
     global: {
-      lines: 92.3,
-      statements: 92.5,
+      lines: 94,
+      statements: 94.1,
       functions: 100,
-      branches: 92.9,
+      branches: 94.5,
     },
   },
 };
