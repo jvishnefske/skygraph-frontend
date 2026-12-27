@@ -364,11 +364,12 @@ function treeToJS(tree) {
       const listElements = tree[1].map((item) => treeToJS(item)).join(', ');
       return `[${listElements}]`;
     }
-    case 'SetBuilder': // { x : P(x) }
-      // This is complex and requires a filter/map operation over a domain.
-      return placeholder(
-        `setBuilder(${treeToJS(tree[1])}, ${treeToJS(tree[2])})`,
-      );
+    case 'SetBuilder': {
+      // { x : P(x) }. MathLex gives the conditions as a list of nodes. This is
+      // complex and requires a filter/map operation over a domain.
+      const conditions = tree[2].map(treeToJS).join(', ');
+      return placeholder(`setBuilder(${treeToJS(tree[1])}, ${conditions})`);
+    }
     case 'Range':
       // tree[1] is start inclusive, tree[4] is end inclusive
       // tree[2] is start value, tree[3] is end value
