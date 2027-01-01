@@ -3,12 +3,10 @@ import globals from 'globals';
 
 export default [
   {
-    // Third-party code checked into the tree verbatim (minified bundles and
-    // the MathJax distribution) plus generated output. None of it is ours to
-    // restyle or fix, so it is not linted. Everything else under the
-    // repository root is.
+    // Third-party code checked into the tree verbatim (minified bundles)
+    // plus generated output. None of it is ours to restyle or fix, so it is
+    // not linted. Everything else under the repository root is.
     ignores: [
-      'app/js/mathjax/**',
       'app/js/mathlex.js',
       'app/js/Chart.min.js',
       'coverage/**',
