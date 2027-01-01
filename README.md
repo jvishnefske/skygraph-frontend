@@ -27,7 +27,7 @@ npm test
 
 ## Status
 
-The move from the jQuery/Grunt page to ES modules is in progress. The expression-to-JavaScript translator lives in `app/utils/mathParser.js` and is covered by tests, but `app/index.html` still loads the old classic scripts (`app/scripts/*.js`, now empty), so the page does not call it yet and `make build` bundles only the HTML and CSS.
+The move from the jQuery/Grunt page to ES modules is in progress. The expression-to-JavaScript translator lives in `app/utils/mathParser.js` and is covered by tests, but `app/index.html` still loads the old classic scripts (`app/scripts/*.js`, now empty), so the page does not call it yet and `make build` bundles only the HTML and CSS, plus MathJax (below).
 
 ## Development
 
@@ -55,24 +55,26 @@ Every push to `main` and every pull request runs four jobs (`.github/workflows/c
 | `format`   | `make format-check` | a file differs from Prettier's output                     |
 | `lint`     | `make lint`         | ESLint reports an error or a warning (`--max-warnings 0`) |
 
-Tool versions are pinned: Node by `.nvmrc`, everything else by `package-lock.json`. The coverage floor is the level measured when the gate was introduced; raise it when coverage goes up, never lower it. Third-party code vendored under `app/js` (MathJax, MathLex, Chart.js) is the only code left out of linting, formatting and coverage.
+Tool versions are pinned: Node by `.nvmrc`, everything else by `package-lock.json`. The coverage floor is the level measured when the gate was introduced; raise it when coverage goes up, never lower it. Third-party code vendored under `app/js` (MathLex, Chart.js) is the only code left out of linting, formatting and coverage.
 
-### Local changes to vendored MathJax
+### MathJax
 
-`app/js/mathjax` is MathJax 2.3 as released, with these small fixes (MathJax
-2.7.9, the last v2 release, still has every one of the original lines):
+MathJax 2 comes from the `mathjax` npm package, pinned to an exact version in
+`package.json` (a runtime dependency) and locked with its integrity hash in
+`package-lock.json`. `app/index.html` loads it the way MathJax 2 expects, with
+`<script src="js/mathjax/MathJax.js?config=default"></script>`; keep that tag
+empty, because MathJax 2 runs any text inside it as configuration.
+`vite.config.mjs` (`vite-plugin-static-copy`) serves the package's run-time
+files (`MathJax.js`, `config`, `extensions`, `fonts`, `jax`, `localization`,
+`LICENSE`) at `js/mathjax/` in `npm run dev` and copies them to
+`dist/js/mathjax/` in `npm run build`. `test/spec/mathjax.test.js` runs both and
+checks every file the page configuration loads.
 
-- `extensions/TeX/color.js` (packed and unpacked): `\textcolor` now restores
-  the colour that was in effect before it, instead of leaving its own colour
-  set for the rest of the group.
-- Behaviour-preserving clean-ups in the unpacked sources: a duplicate
-  `rowspacing` key (`AMSmath.js`) and a duplicate `'.'` operator entry
-  (`mml/jax.js`) lose the entry the later one overrode, and two reassigned
-  parameters (`mhchem.js`, `SVG/autoload/multiline.js`) become locals. In
-  `mml2jax.js`, `!a === !b` is written `Boolean(a) === Boolean(b)`.
-- Links to mathjax.org help and stixfonts.org use https.
-- The test and documentation pages declare `lang="en"`, label their inputs
-  and use a centred `div` instead of `<center>`.
+The npm package has no PNG image fonts (`fonts/HTML-CSS/TeX/png`); MathJax
+only falls back to those in browsers without web-font support.
+
+The MathJax 2.3 copy this replaced had a local fix to `\textcolor` (restore the
+previous colour after it); MathJax 2.7.9 still has the original behaviour.
 
 ## Architecture
 
